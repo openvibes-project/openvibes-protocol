@@ -444,3 +444,19 @@ Windows yet: the platform shows that it has no Windows feed.
   `InventoryReport`, the Windows `os`, fixtures `valid-windows.json`.
 - [ ] Agent: registry collectors (openvibes-agent #119).
 - [ ] Platform: accept and show Windows inventories (openvibes-platform #532).
+
+# P23 — Agent packages served by the platform (user, 2026-12-06)
+
+Each platform release carries the agent packages it was tested with
+(platform decision #706, replacing the agent-package store of the offline
+install design), and the distribution service serves them as signed files:
+`GET /v1/agent-packages/SHA256SUMS` and `/v1/agent-packages/{name}`, with the
+agent client certificate or, for a first install, the enrollment token as
+HTTP Basic. No new JSON message and no schema change.
+
+- [x] Contract: "Agent Packages (P23)" in `spec/contracts-v1.md`.
+- [ ] Platform: bundle the pinned agent release in the platform RPM and
+  serve it (openvibes-platform #388).
+- [ ] Agent: `openvibes-agent-install` downloads from the platform
+  (openvibes-platform #391); the updater (#393) uses the same paths.
+
