@@ -928,6 +928,55 @@ never replaces the last accepted bundle, which the agent keeps evaluating
 while it is still valid. A failed request is retried at the next scan.
 Local-only and not yet enrolled agents never contact the distribution service.
 
+## Agent Packages (P23)
+
+Each platform release carries the agent packages it was tested with, and
+the **distribution service** serves them to hosts as signed files (platform
+decision #706). There are no package repositories: the installer, and later
+the updater, downloads the file for its system, checks it, and installs it
+with the system's package tool as a local file.
+
+| Path | Authentication | Success response |
+|---|---|---|
+| `GET /v1/agent-packages/SHA256SUMS` | client certificate, or enrollment token | `200`: the release's `SHA256SUMS`, byte for byte |
+| `GET /v1/agent-packages/{name}` | client certificate, or enrollment token | `200`: the file, byte for byte |
+
+`SHA256SUMS` is the agent release's own file: one line per file, the
+lowercase hex SHA-256, two spaces, and the file name (`sha256sum` format).
+It is the index: `{name}` must be a name it lists, exactly, or the answer is
+`404`. Names are the release's: `openvibes-agent-<version>-1.<dist>.<arch>.rpm`,
+`openvibes-agent_<version>-1_<arch>.deb`,
+`openvibes-agent-<version>-1-<arch>.pkg.tar.zst`,
+`openvibes-agent-<version>-<arch>.msi`, and a detached OpenPGP signature
+`<package>.sig` beside every package except the RPM, which is signed inside.
+A client picks its package by suffix and architecture and must check, before
+installing:
+
+- the file's SHA-256 against its line in `SHA256SUMS`;
+- the package signature against the OpenVIBES packages key, which reaches
+  the host out of band (the installer and the agent package carry it),
+  never over this protocol: `rpm --checksig` for an RPM, the `.sig` with
+  OpenPGP for the others.
+
+`SHA256SUMS` itself is not signed: the package signatures are what a host
+trusts, and the sums only catch a damaged or wrong download. A distribution
+service can therefore withhold packages or serve refused ones, but cannot
+make a host install anything the OpenVIBES packages key did not sign.
+
+**Authentication.** Never anonymous:
+
+- **An enrolled host** presents its agent client certificate, as for
+  `/v1/rule-bundle`. A revoked host gets `403`.
+- **A new host's first install** sends `Authorization: Basic` with the user
+  name `enroll` and an enrollment token as the password. The token is
+  accepted only while enrollment would accept it (not revoked, not expired,
+  uses left); downloading uses none of its uses.
+- Anything else gets `401`, with no body, before the path is looked at.
+
+A service whose platform release carries no agent packages answers `404` for
+every path. Responses carry `Cache-Control: no-store`; files are
+`application/octet-stream`, `SHA256SUMS` is `text/plain; charset=utf-8`.
+
 ## Local-Only Export
 
 An agent with no platform configured never uses the network. Its findings stay
